@@ -1,0 +1,257 @@
+import { Button, VerticalBox, HorizontalBox, LineEdit, ListView, TextEdit } from "std-widgets.slint";
+
+export struct Note {
+    id: int,
+    title: string,
+    content: string,
+}
+
+global Theme {
+    out property <color> background: #28282B;
+    out property <color> sidebar-background: #1e1e20;
+    out property <color> editor-background: #2d2d30;
+    out property <color> text-primary: #e0e0e0;
+    out property <color> text-secondary: #9ea3a8;
+    out property <color> accent: #3b82f6;
+    out property <color> border: #3f3f42;
+    out property <color> item-hover: #333336;
+    out property <color> item-selected: #404043;
+}
+
+component IconButton inherits Rectangle {
+    in property <string> icon-text;
+    callback clicked <=> touch.clicked;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: touch.pressed ? Theme.item-selected : touch.has-hover ? Theme.item-hover : transparent;
+
+    touch := TouchArea {}
+    Text {
+        text: root.icon-text;
+        font-size: 16px;
+        color: Theme.text-primary;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Secure Notes";
+    background: Theme.background;
+
+    in-out property <string> note-title: "";
+    in-out property <string> content: "";
+    in-out property <int> editing-note-id: -1;
+    in property <[Note]> notes: [];
+    in-out property <bool> is-unlocked: false;
+    in-out property <bool> vault-needs-creation: true;
+    in-out property <string> error-message: "";
+    in-out property <string> password-input: "";
+
+    callback save();
+    callback edit_note(int, string, string);
+    callback delete_note(int);
+    callback new_note();
+    callback submit_password(string);
+    callback lock();
+
+    preferred-width: 900px;
+    preferred-height: 600px;
+
+    if !root.is-unlocked : Rectangle {
+        background: Theme.background;
+        
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                alignment: center;
+                spacing: 25px;
+
+                Text {
+                    text: root.vault-needs-creation ? "Create Master Vault" : "Vault Locked";
+                    font-size: 26px;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                    horizontal-alignment: center;
+                }
+
+                Rectangle {
+                    width: 340px;
+                    height: 220px;
+                    background: Theme.editor-background;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    drop-shadow-blur: 15px;
+                    drop-shadow-color: #00000030;
+
+                    VerticalLayout {
+                        padding: 30px;
+                        spacing: 16px;
+                        Text {
+                            text: "Password Required";
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: Theme.text-secondary;
+                        }
+                        LineEdit {
+                            input-type: password;
+                            text <=> root.password-input;
+                            placeholder-text: "Enter Master Password";
+                            height: 40px;
+                        }
+                        Button {
+                            text: root.vault-needs-creation ? "Initialize Vault" : "Unlock";
+                            primary: true;
+                            height: 40px;
+                            clicked => { root.submit_password(root.password-input); }
+                        }
+                    }
+                }
+
+                if root.error-message != "" : Text {
+                    text: root.error-message;
+                    color: #cc0000;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+
+    if root.is-unlocked : HorizontalLayout {
+        // --- SIDEBAR ---
+        Rectangle {
+            width: 280px;
+            background: Theme.sidebar-background;
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    Text {
+                        text: "My Vault";
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    IconButton {
+                        icon-text: "+";
+                        clicked => { root.new_note(); }
+                    }
+                }
+
+                ListView {
+                    for note[index] in root.notes : Rectangle {
+                        height: 75px;
+                        background: note.id == root.editing-note-id ? Theme.item-selected : touch-item.has-hover ? Theme.item-hover : transparent;
+                        border-radius: 8px;
+                        border-width: note.id == root.editing-note-id ? 1px : 0px;
+                        border-color: Theme.accent;
+
+                        touch-item := TouchArea {
+                            clicked => { root.edit_note(note.id, note.title, note.content); }
+                        }
+
+                        VerticalLayout {
+                            padding-left: 15px;
+                            padding-right: 15px;
+                            alignment: center;
+                            spacing: 4px;
+                            Text {
+                                text: note.title == "" ? "Untitled Note" : note.title;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: note.content;
+                                font-size: 13px;
+                                color: Theme.text-secondary;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+
+                Button {
+                    text: "Lock Vault";
+                    clicked => { root.lock(); }
+                }
+            }
+        }
+
+        // --- MAIN EDITOR ---
+        Rectangle {
+            background: Theme.editor-background;
+            horizontal-stretch: 1;
+
+            VerticalLayout {
+                padding: 35px;
+                spacing: 20px;
+
+                // Title Section
+                VerticalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "TITLE";
+                        font-size: 11px;
+                        font-weight: 800;
+                        color: Theme.text-secondary;
+                    }
+
+                    LineEdit {
+                        text <=> root.note-title;
+                        placeholder-text: "Note title...";
+                        font-size: 20px;
+                        height: 45px;
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    vertical-stretch: 1;
+                    Text {
+                        text: "CONTENT";
+                        font-size: 11px;
+                        font-weight: 800;
+                        color: Theme.text-secondary;
+                    }
+
+                    Rectangle {
+                        background: Theme.background;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        border-radius: 4px;
+
+                        TextEdit {
+                            text <=> root.content;
+                            font-size: 16px;
+                            width: 100%;
+                            height: 100%;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 12px;
+
+                    if root.editing-note-id != -1 : Button {
+                        text: "Delete";
+                        clicked => { root.delete_note(root.editing-note-id); }
+                    }
+
+                    Button {
+                        text: root.editing-note-id >= 0 ? "Save Changes" : "Create Note";
+                        primary: true;
+                        height: 40px;
+                        clicked => { root.save(); }
+                    }
+                }
+            }
+        }
+    }
+}

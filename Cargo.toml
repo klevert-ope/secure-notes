@@ -1,0 +1,20 @@
+[package]
+name = "secure-notes"
+version = "0.1.0"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+slint = "1.14.1"
+rusqlite = { version = "0.32.1", features = ["bundled"] }
+argon2 = "0.5.3"
+chacha20poly1305 = "0.10.1"
+getrandom = "0.2.17"
+zeroize = { version = "1.8.2", features = ["derive"] }
+dirs = "5.0.1"
+log = "0.4.29"
+env_logger = "0.11.8"
+
+[build-dependencies]
+slint-build = "1.14.1"
